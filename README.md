@@ -1,3 +1,5 @@
+> **This fork** builds MPVUI's libmpv without a TLS library, SMB or SRTP for the Starkfin apps. See [Starkfin/README.md](Starkfin/README.md) on the `starkfin` branch; releases are tagged `X.Y.Z-starkfin.N`.
+
 # MPVUI
 
 A Swift video player for SwiftUI and [Android](Android/README.md) Compose, backed by mpv.

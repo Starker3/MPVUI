@@ -41,3 +41,6 @@ sandbox/
 
 # Other
 .vale.ini
+
+# Starkfin build output
+Starkfin/out/
