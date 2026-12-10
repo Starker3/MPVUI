@@ -89,6 +89,8 @@ enum FFmpegFlags {
         "--enable-encoder=prores_videotoolbox",
         // ./configure --list-protocols
         "--enable-protocols",
+        // Starkfin: SRTP off; with no TLS library FFmpeg already leaves out https, tls, dtls, rtmps, rtmpe, rtmpts.
+        "--disable-protocol=srtp",
         // ./configure --list-demuxers
         // Enabling all demuxers makes avformat 8 MB; selecting specific demuxers reduces it to 4 MB.
         "--disable-demuxers",
@@ -122,8 +124,7 @@ enum FFmpegFlags {
         "--enable-demuxer=mpeg*",
         "--enable-demuxer=ogg",
         "--enable-demuxer=rm",
-        "--enable-demuxer=rtsp",
-        "--enable-demuxer=rtp",
+        // Starkfin: no RTSP/RTP/SDP demuxers, so nothing pulls in SRTP (srtp.c, AES-CM) (NER-822).
         "--enable-demuxer=srt",
         "--enable-demuxer=webvtt",
         "--enable-demuxer=vc1",

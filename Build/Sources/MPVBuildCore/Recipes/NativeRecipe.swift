@@ -242,8 +242,6 @@ enum FFmpegRecipe {
         }
 
         for id in [
-            "gmp",
-            "gnutls",
             "libfreetype",
             "libharfbuzz",
             "libfribidi",
@@ -253,15 +251,13 @@ enum FFmpegRecipe {
             "libplacebo",
             "libdav1d",
             "libdovi",
-            "libuavs3d",
-            "libsmbclient"
+            "libuavs3d"
         ] {
             try require(c.dependencies[id] != nil, "Missing explicit FFmpeg dependency \(id)")
             args.append("--enable-" + id)
         }
 
         args += [
-            "--enable-protocol=libsmbclient",
             "--enable-decoder=libdav1d",
             "--enable-decoder=libuavs3d",
             "--enable-filter=ass",
