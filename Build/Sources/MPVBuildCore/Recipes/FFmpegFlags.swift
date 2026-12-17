@@ -91,6 +91,8 @@ enum FFmpegFlags {
         "--enable-protocols",
         // Starkfin: SRTP off; with no TLS library FFmpeg already leaves out https, tls, dtls, rtmps, rtmpe, rtmpts.
         "--disable-protocol=srtp",
+        // Starkfin: no crypto protocol, so no AES-128 HLS decryption (NER-1314). Jellyfin never encrypts its streams.
+        "--disable-protocol=crypto",
         // ./configure --list-demuxers
         // Enabling all demuxers makes avformat 8 MB; selecting specific demuxers reduces it to 4 MB.
         "--disable-demuxers",
