@@ -4,13 +4,13 @@ This branch (`starkfin`) is [MPVUI](https://github.com/LePips/MPVUI) 0.11.0 (`07
 
 ## What's different from MPVUI's release
 
-The libmpv/FFmpeg binary has **no TLS library and no cipher**, to keep to Apple's encryption and export standards: TLS is done by Apple's system (URLSession), through the Starkfin app's own loopback relay, instead of by bundled third-party crypto, and protected media is refused or passed on undecrypted. Plain http plays directly.
+The libmpv/FFmpeg binary has **no TLS library and no encryption algorithm**, to keep to Apple's encryption and export standards: TLS is done by Apple's system (URLSession), through the Starkfin app's own loopback relay, instead of by bundled third-party crypto, and protected media is refused or passed on undecrypted. Plain http plays directly.
 
 - **Removed inputs** (`Build/Inputs.lock.json`): GnuTLS, nettle (with hogweed), GMP, Samba's libsmbclient (it needs GnuTLS), and OpenSSL (never called by FFmpeg or mpv here).
 - **FFmpeg configure** (`Build/Sources/MPVBuildCore/Recipes/`):
   - without `--enable-gmp`, `--enable-gnutls`, `--enable-libsmbclient` and the `libsmbclient` protocol. With no TLS library FFmpeg leaves out its `https`, `tls`, `dtls`, `rtmps`, `rtmpe` and `rtmpts` protocols;
   - `--disable-protocol=srtp`, and without the `rtsp` and `rtp` demuxers (which pull in SRTP's decryption through `rtpdec`). So there's no SRTP code in the binary;
-  - `--disable-protocol=crypto`: no `crypto` protocol, so encrypted (AES-128) HLS segments don't open. Jellyfin never encrypts its streams.
+  - `--disable-protocol=crypto`: no `crypto` protocol, so encrypted (AES-128) HLS segments don't open. Jellyfin's own streaming is not encrypted.
   - no `mov`, `mp4`, `dash` or `hls` muxers (`hls` needs `mov`, `dash` needs `mp4`), so FFmpeg's MP4 common-encryption writer (`movenccenc`) isn't built. Starkfin writes no media files, and MPVUI's AirPlay packager, the only user of these muxers, isn't used by the app.
 - **FFmpeg patches** (`Build/Patches/ffmpeg/`, Apple only), one cipher user each:
   - `0017-refuse-encrypted-hls`: the HLS demuxer refuses AES-128 and SAMPLE-AES playlists and loses its SAMPLE-AES decryption (`hls_sample_encryption.c`), which works without the `crypto` protocol and takes its key from the playlist;
@@ -18,7 +18,7 @@ The libmpv/FFmpeg binary has **no TLS library and no cipher**, to keep to Apple'
   - `0019-no-common-encryption-decryption`: no cenc, cens, cbc1 or cbcs decryption in the MP4 demuxer, and no key options there or in the DASH demuxer. Protected samples are passed on unchanged, as upstream does without a key;
   - `0020-no-asf-drm-descrambling`: no ASF DRM descrambling (RC4, DES), and `asfcrypt.o` isn't built.
 
-  With these, no libavutil cipher (AES, AES-CTR, DES, RC4 or the others) is linked into the binary. MD5, SHA and CRC remain, as checksums.
+  With these, no libavutil cipher (AES, AES-CTR, DES, RC4 or the others) is linked into the binary. MD5, SHA, RIPEMD and CRC remain as checksums, and HMAC-SHA256 and MD5 for RTMP handshake and HTTP Digest authentication. Also still present, and not ciphers: the fixed-constant unscrambling in FreeType's Type 1 font reader and FFmpeg's Cook and SVQ3 decoders; the TTA decoder's password mode, which nothing in this build can reach; and libbluray's loader hooks for AACS and BD+ libraries, which are not included.
 - **Toolchain pins**: the lock's Xcode, SDK and `glslc` identities are this build's (Xcode 27.1), not MPVUI's (27.2). This changes no build option.
 - **Slices**: Apple TV and iPhone/iPad, devices and simulators, arm64 only.
 
