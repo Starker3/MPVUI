@@ -1299,7 +1299,7 @@
           "platforms": [
             "apple"
           ],
-          "sha256": "be0e7e7e43641588b50de6c8499538336189a98bd8a662d3acdeca66850ad9e1"
+          "sha256": "3201c56e3ece1d4365da9d03a8d222c6bba3b08fcf35ff013b4fc205c75bdbb2"
         },
         {
           "id": "0001-mediacodec-dolby-vision",
