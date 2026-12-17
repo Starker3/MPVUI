@@ -64,15 +64,14 @@ enum FFmpegFlags {
         // ./configure --list-muxers
         "--disable-muxers",
         "--enable-muxer=flac",
-        "--enable-muxer=dash",
+        // Starkfin: no mov, mp4, dash or hls muxers (hls needs mov, dash needs mp4), so there is no MP4
+        // common-encryption writer (movenccenc) in the binary (NER-1314). Starkfin writes no media files, and
+        // MPVUI's AirPlay packager (hls with fMP4 segments) is not used by the app.
         "--enable-muxer=hevc",
         "--enable-muxer=m4v",
         "--enable-muxer=matroska",
-        "--enable-muxer=mov",
-        "--enable-muxer=mp4",
         "--enable-muxer=mpegts",
         "--enable-muxer=webm*",
-        "--enable-muxer=hls",
         // mpv's opt-in AC3/EAC3 decoder wraps packets in IEC 61937 before AO.
         "--enable-muxer=spdif",
         // ./configure --list-encoders
@@ -91,6 +90,8 @@ enum FFmpegFlags {
         "--enable-protocols",
         // Starkfin: SRTP off; with no TLS library FFmpeg already leaves out https, tls, dtls, rtmps, rtmpe, rtmpts.
         "--disable-protocol=srtp",
+        // Starkfin: no crypto protocol, so no AES-128 HLS decryption (NER-1314). Jellyfin never encrypts its streams.
+        "--disable-protocol=crypto",
         // ./configure --list-demuxers
         // Enabling all demuxers makes avformat 8 MB; selecting specific demuxers reduces it to 4 MB.
         "--disable-demuxers",

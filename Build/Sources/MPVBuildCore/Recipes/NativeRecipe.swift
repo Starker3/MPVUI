@@ -305,7 +305,8 @@ enum FFmpegRecipe {
             "AAC_DECODER",
             "DOVI_SPLIT_BSF",
             "V360_FILTER",
-            "HLS_MUXER",
+            // Starkfin: no HLS_MUXER. It needs the mov muxer, whose common-encryption writer is left out (NER-1314),
+            // and only MPVUI's AirPlay packager uses it, which Starkfin doesn't.
             "H264_VIDEOTOOLBOX_ENCODER",
             "AAC_ENCODER"
         ] {

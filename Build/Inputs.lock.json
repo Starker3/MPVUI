@@ -835,7 +835,7 @@
       },
       "tools": {
         "gitMinimum": "2.39.0",
-        "glslc": "shaderc v2026.5-rc1 unknown hash, 2026-12-03\nspirv-tools v2026.5 v2022.4-1469-gbae21b0e\nglslang 11.1.0-1690-gd1af4663\n\nTarget: SPIR-V 1.0",
+        "glslc": "shaderc v2026.4 unknown hash, 2026-09-11\nspirv-tools v2026.4 v2022.4-1347-gef96ed76\nglslang 11.1.0-1566-ge1b562a8\n\nTarget: SPIR-V 1.0",
         "make": "GNU Make 3.81",
         "meson": "1.12.0",
         "nasm": "NASM version 3.02",
@@ -1292,6 +1292,38 @@
             "android"
           ],
           "sha256": "9f596ecbc0aa644b698bea1b6e1810702c7b59a6e18d634a3af299f5244a16ca"
+        },
+        {
+          "id": "0017-refuse-encrypted-hls",
+          "path": "Build/Patches/ffmpeg/0017-refuse-encrypted-hls.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "3201c56e3ece1d4365da9d03a8d222c6bba3b08fcf35ff013b4fc205c75bdbb2"
+        },
+        {
+          "id": "0018-refuse-audible-aax",
+          "path": "Build/Patches/ffmpeg/0018-refuse-audible-aax.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "a54c3995146ce2d2b2c100f0cd1653fb9fbe27ca42aca9434dde5ce25918bc29"
+        },
+        {
+          "id": "0019-no-common-encryption-decryption",
+          "path": "Build/Patches/ffmpeg/0019-no-common-encryption-decryption.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "8bd0dd4c8de943fef784f370bbe8bd729fe05f0abfd9bea03bef7b4fdd87fff1"
+        },
+        {
+          "id": "0020-no-asf-drm-descrambling",
+          "path": "Build/Patches/ffmpeg/0020-no-asf-drm-descrambling.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "94ac1cffb5e5e6531a188850c3ac024e4dde9d26c759abfb4ef972e22ecf1800"
         },
         {
           "id": "0001-mediacodec-dolby-vision",

@@ -1,0 +1,335 @@
+diff --git a/libavformat/Makefile b/libavformat/Makefile
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -274,7 +274,7 @@
+ OBJS-$(CONFIG_HEVC_MUXER)                += rawenc.o
+ OBJS-$(CONFIG_EVC_DEMUXER)               += evcdec.o rawdec.o
+ OBJS-$(CONFIG_EVC_MUXER)                 += rawenc.o
+-OBJS-$(CONFIG_HLS_DEMUXER)               += hls.o hls_sample_encryption.o
++OBJS-$(CONFIG_HLS_DEMUXER)               += hls.o
+ OBJS-$(CONFIG_HLS_MUXER)                 += hlsenc.o hlsplaylist.o
+ OBJS-$(CONFIG_HNM_DEMUXER)               += hnm.o
+ OBJS-$(CONFIG_HXVS_DEMUXER)              += hxvs.o
+diff --git a/libavformat/hls.c b/libavformat/hls.c
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -30,7 +30,6 @@
+ #include "config_components.h"
+ 
+ #include "libavformat/http.h"
+-#include "libavutil/aes.h"
+ #include "libavutil/avstring.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+@@ -46,7 +45,6 @@
+ #include "id3v2.h"
+ #include "url.h"
+ 
+-#include "hls_sample_encryption.h"
+ 
+ #define INITIAL_BUFFER_SIZE 32768
+ 
+@@ -68,10 +66,9 @@
+  * one anonymous toplevel variant for this, to maintain the structure.
+  */
+ 
++/* Starkfin: encrypted playlists are refused, so a segment is never encrypted (NER-1314). */
+ enum KeyType {
+     KEY_NONE,
+-    KEY_AES_128,
+-    KEY_SAMPLE_AES
+ };
+ 
+ struct segment {
+@@ -157,7 +154,6 @@
+     int id3_changed; /* ID3 tag data has changed at some point */
+     ID3v2ExtraMeta *id3_deferred_extra; /* stored here until subdemuxer is opened */
+ 
+-    HLSAudioSetupInfo audio_setup_info;
+ 
+     /* Constant offset of this playlist's DTS baseline relative to
+      * c->first_timestamp. */
+@@ -245,7 +241,6 @@
+     int http_seekable;
+     int seg_max_retry;
+     AVIOContext *playlist_pb;
+-    HLSCryptoContext  crypto_ctx;
+ } HLSContext;
+ 
+ static void free_segment_dynarray(struct segment **segments, int n_segments)
+@@ -904,10 +899,12 @@
+             ff_parse_key_value(ptr, handle_key_args, &info);
+             key_type = KEY_NONE;
+             has_iv = 0;
+-            if (!strcmp(info.method, "AES-128"))
+-                key_type = KEY_AES_128;
+-            if (!strcmp(info.method, "SAMPLE-AES"))
+-                key_type = KEY_SAMPLE_AES;
++            /* Starkfin: no media decryption in this build (NER-1314). */
++            if (!strcmp(info.method, "AES-128") || !strcmp(info.method, "SAMPLE-AES")) {
++                av_log(c->ctx, AV_LOG_ERROR, "Encrypted HLS (%s) is not supported\n", info.method);
++                ret = AVERROR_PATCHWELCOME;
++                goto fail;
++            }
+             if (!av_strncasecmp(info.iv, "0x", 2)) {
+                 ff_hex_to_data(iv, info.iv + 2);
+                 has_iv = 1;
+@@ -1149,6 +1146,11 @@
+         pls->last_load_time = av_gettime_relative();
+ 
+ fail:
++    /* Starkfin: an early exit (such as a refused encrypted reload) frees the previous segment list too. */
++    if (prev_segments) {
++        free_segment_dynarray(prev_segments, prev_n_segments);
++        av_freep(&prev_segments);
++    }
+     av_free(new_url);
+     if (close_in)
+         ff_format_io_close(c->ctx, &in);
+@@ -1220,11 +1222,10 @@
+ 
+ /* Parse the raw ID3 data and pass contents to caller */
+ static void parse_id3(AVFormatContext *s, AVIOContext *pb,
+-                      AVDictionary **metadata, int64_t *dts, HLSAudioSetupInfo *audio_setup_info,
++                      AVDictionary **metadata, int64_t *dts,
+                       ID3v2ExtraMetaAPIC **apic, ID3v2ExtraMeta **extra_meta)
+ {
+     static const char id3_priv_owner_ts[] = "com.apple.streaming.transportStreamTimestamp";
+-    static const char id3_priv_owner_audio_setup[] = "com.apple.streaming.audioDescription";
+     ID3v2ExtraMeta *meta;
+ 
+     ff_id3v2_read_dict(pb, metadata, ID3v2_DEFAULT_MAGIC, extra_meta);
+@@ -1239,8 +1240,6 @@
+                     *dts = ts;
+                 else
+                     av_log(s, AV_LOG_ERROR, "Invalid HLS ID3 audio timestamp %"PRId64"\n", ts);
+-            } else if (priv->datasize >= 8 && !av_strncasecmp(priv->owner, id3_priv_owner_audio_setup, 36)) {
+-                ff_hls_senc_read_audio_setup_info(audio_setup_info, priv->data, priv->datasize);
+             }
+         } else if (!strcmp(meta->tag, "APIC") && apic)
+             *apic = &meta->data.apic;
+@@ -1284,7 +1283,7 @@
+     ID3v2ExtraMeta *extra_meta = NULL;
+     int64_t timestamp = AV_NOPTS_VALUE;
+ 
+-    parse_id3(pls->ctx, pb, &metadata, &timestamp, &pls->audio_setup_info, &apic, &extra_meta);
++    parse_id3(pls->ctx, pb, &metadata, &timestamp, &apic, &extra_meta);
+ 
+     if (timestamp != AV_NOPTS_VALUE) {
+         pls->id3_mpegts_timestamp = timestamp;
+@@ -1419,37 +1418,6 @@
+         pls->is_id3_timestamped = (pls->id3_mpegts_timestamp != AV_NOPTS_VALUE);
+ }
+ 
+-static int read_key(HLSContext *c, struct playlist *pls, struct segment *seg)
+-{
+-    AVIOContext *pb = NULL;
+-
+-    int ret = open_url(pls->parent, &pb, seg->key, &c->avio_opts, NULL, NULL);
+-    if (ret < 0) {
+-        av_log(pls->parent, AV_LOG_ERROR, "Unable to open key file %s, %s\n",
+-               seg->key, av_err2str(ret));
+-        return ret;
+-    }
+-
+-    ret = avio_read(pb, pls->key, sizeof(pls->key));
+-    ff_format_io_close(pls->parent, &pb);
+-    if (ret != sizeof(pls->key)) {
+-        if (ret < 0) {
+-            av_log(pls->parent, AV_LOG_ERROR, "Unable to read key file %s, %s\n",
+-                   seg->key, av_err2str(ret));
+-        } else {
+-            av_log(pls->parent, AV_LOG_ERROR, "Unable to read key file %s, read bytes %d != %zu\n",
+-                   seg->key, ret, sizeof(pls->key));
+-            ret = AVERROR_INVALIDDATA;
+-        }
+-
+-        return ret;
+-    }
+-
+-    av_strlcpy(pls->key_url, seg->key, sizeof(pls->key_url));
+-
+-    return 0;
+-}
+-
+ static int open_input(HLSContext *c, struct playlist *pls, struct segment *seg, AVIOContext **in)
+ {
+     AVDictionary *opts = NULL;
+@@ -1503,34 +1471,7 @@
+     av_log(pls->parent, AV_LOG_VERBOSE, "HLS request for url '%s', offset %"PRId64", playlist %d\n",
+            seg->url, seg->url_offset, pls->index);
+ 
+-    if (seg->key_type == KEY_AES_128 || seg->key_type == KEY_SAMPLE_AES) {
+-        if (strcmp(seg->key, pls->key_url)) {
+-            ret = read_key(c, pls, seg);
+-            if (ret < 0)
+-                goto cleanup;
+-        }
+-    }
+-
+-    if (seg->key_type == KEY_AES_128) {
+-        char iv[33], key[33], url[MAX_URL_SIZE];
+-        ff_data_to_hex(iv, seg->iv, sizeof(seg->iv), 0);
+-        ff_data_to_hex(key, pls->key, sizeof(pls->key), 0);
+-        if (strstr(seg->url, "://"))
+-            snprintf(url, sizeof(url), "crypto+%s", seg->url);
+-        else
+-            snprintf(url, sizeof(url), "crypto:%s", seg->url);
+-
+-        av_dict_set(&opts, "key", key, 0);
+-        av_dict_set(&opts, "iv", iv, 0);
+-
+-        ret = open_url(pls->parent, in, url, &c->avio_opts, opts, &is_http);
+-        if (ret < 0) {
+-            goto cleanup;
+-        }
+-        ret = 0;
+-    } else {
+-        ret = open_url(pls->parent, in, seg->url, &c->avio_opts, opts, &is_http);
+-    }
++    ret = open_url(pls->parent, in, seg->url, &c->avio_opts, opts, &is_http);
+ 
+     /* Seek to the requested position. If this was a HTTP request, the offset
+      * should already be where want it to, but this allows e.g. local testing
+@@ -1551,7 +1492,6 @@
+         }
+     }
+ 
+-cleanup:
+     av_dict_free(&opts);
+     pls->cur_seg_offset = 0;
+     return ret;
+@@ -2250,8 +2190,6 @@
+     free_variant_list(c);
+     free_rendition_list(c);
+ 
+-    if (c->crypto_ctx.aes_ctx)
+-        av_free(c->crypto_ctx.aes_ctx);
+ 
+     av_dict_free(&c->avio_opts);
+     ff_format_io_close(c->ctx, &c->playlist_pb);
+@@ -2379,7 +2317,6 @@
+         const AVInputFormat *in_fmt = NULL;
+         char *url;
+         AVDictionary *options = NULL;
+-        struct segment *seg = NULL;
+ 
+         if (!(pls->ctx = avformat_alloc_context()))
+             return AVERROR(ENOMEM);
+@@ -2417,55 +2354,7 @@
+             ffio_init_context(&pls->pb, pls->read_buffer, INITIAL_BUFFER_SIZE, 0, pls,
+                                         read_data_continuous, NULL, NULL);
+ 
+-        /*
+-         * If encryption scheme is SAMPLE-AES, try to read  ID3 tags of
+-         * external audio track that contains audio setup information
+-         */
+-        seg = current_segment(pls);
+-        if (seg && seg->key_type == KEY_SAMPLE_AES && pls->n_renditions > 0 &&
+-            pls->renditions[0]->type == AVMEDIA_TYPE_AUDIO) {
+-            uint8_t buf[HLS_MAX_ID3_TAGS_DATA_LEN];
+-            if ((ret = avio_read(&pls->pb.pub, buf, HLS_MAX_ID3_TAGS_DATA_LEN)) < 0) {
+-                /* Fail if error was not end of file */
+-                if (ret != AVERROR_EOF) {
+-                    avformat_free_context(pls->ctx);
+-                    pls->ctx = NULL;
+-                    return ret;
+-                }
+-            }
+-            ret = 0;
+-            /* Reset reading */
+-            ff_format_io_close(pls->parent, &pls->input);
+-            pls->input = NULL;
+-            pls->input_read_done = 0;
+-            pls->input_reuse = 0;
+-            ff_format_io_close(pls->parent, &pls->input_next);
+-            pls->input_next = NULL;
+-            pls->input_next_requested = 0;
+-            pls->cur_seg_offset = 0;
+-            pls->cur_init_section = NULL;
+-            /* Reset EOF flag */
+-            pls->pb.pub.eof_reached = 0;
+-            /* Clear any buffered data */
+-            pls->pb.pub.buf_end = pls->pb.pub.buf_ptr = pls->pb.pub.buffer;
+-            /* Reset the position */
+-            pls->pb.pub.pos = 0;
+-        }
+-
+-        /*
+-         * If encryption scheme is SAMPLE-AES and audio setup information is present in external audio track,
+-         * use that information to find the media format, otherwise probe input data
+-         */
+-        seg = current_segment(pls);
+-        if (seg && seg->key_type == KEY_SAMPLE_AES && pls->is_id3_timestamped &&
+-            pls->audio_setup_info.codec_id != AV_CODEC_ID_NONE) {
+-            av_assert1(pls->audio_setup_info.codec_id == AV_CODEC_ID_AAC ||
+-                       pls->audio_setup_info.codec_id == AV_CODEC_ID_AC3 ||
+-                       pls->audio_setup_info.codec_id == AV_CODEC_ID_EAC3);
+-            // Keep this list in sync with ff_hls_senc_read_audio_setup_info()
+-            in_fmt = av_find_input_format(pls->audio_setup_info.codec_id == AV_CODEC_ID_AAC ? "aac" :
+-                                          pls->audio_setup_info.codec_id == AV_CODEC_ID_AC3 ? "ac3" : "eac3");
+-        } else {
++        {
+             pls->ctx->probesize = s->probesize > 0 ? s->probesize : 1024 * 4;
+             pls->ctx->max_analyze_duration = s->max_analyze_duration > 0 ? s->max_analyze_duration : 4 * AV_TIME_BASE;
+             pls->ctx->interrupt_callback = s->interrupt_callback;
+@@ -2490,22 +2379,6 @@
+             av_free(url);
+         }
+ 
+-        seg = current_segment(pls);
+-        if (seg && seg->key_type == KEY_SAMPLE_AES) {
+-            if (strstr(in_fmt->name, "mov")) {
+-                char key[33];
+-                ff_data_to_hex(key, pls->key, sizeof(pls->key), 0);
+-                av_dict_set(&options, "decryption_key", key, 0);
+-            } else if (!c->crypto_ctx.aes_ctx) {
+-                c->crypto_ctx.aes_ctx = av_aes_alloc();
+-                if (!c->crypto_ctx.aes_ctx) {
+-                    avformat_free_context(pls->ctx);
+-                    pls->ctx = NULL;
+-                    return AVERROR(ENOMEM);
+-                }
+-            }
+-        }
+-
+         pls->ctx->pb       = &pls->pb.pub;
+         pls->ctx->io_open  = nested_io_open;
+         pls->ctx->flags   |= s->flags & ~AVFMT_FLAG_CUSTOM_IO;
+@@ -2537,12 +2410,7 @@
+          * on us if they want to.
+          */
+         if (pls->is_id3_timestamped || (pls->n_renditions > 0 && pls->renditions[0]->type == AVMEDIA_TYPE_AUDIO)) {
+-            seg = current_segment(pls);
+-            if (seg && seg->key_type == KEY_SAMPLE_AES && pls->audio_setup_info.setup_data_length > 0 &&
+-                pls->ctx->nb_streams == 1)
+-                ret = ff_hls_senc_parse_audio_setup_info(pls->ctx->streams[0], &pls->audio_setup_info);
+-            else
+-                ret = avformat_find_stream_info(pls->ctx, NULL);
++            ret = avformat_find_stream_info(pls->ctx, NULL);
+ 
+             if (ret < 0)
+                 return ret;
+@@ -2704,7 +2572,6 @@
+             while (1) {
+                 int64_t ts_diff;
+                 AVRational tb;
+-                struct segment *seg = NULL;
+                 if (pls->is_subtitle)
+                     ret = read_subtitle_packet(pls, pls->pkt);
+                 else
+@@ -2747,14 +2614,6 @@
+                     }
+                 }
+ 
+-                seg = current_segment(pls);
+-                if (seg && seg->key_type == KEY_SAMPLE_AES && !strstr(pls->ctx->iformat->name, "mov")) {
+-                    enum AVCodecID codec_id = pls->ctx->streams[pls->pkt->stream_index]->codecpar->codec_id;
+-                    memcpy(c->crypto_ctx.iv, seg->iv, sizeof(seg->iv));
+-                    memcpy(c->crypto_ctx.key, pls->key, sizeof(pls->key));
+-                    ff_hls_senc_decrypt_frame(codec_id, &c->crypto_ctx, pls->pkt);
+-                }
+-
+                 if (pls->seek_timestamp == AV_NOPTS_VALUE)
+                     break;
+ 
