@@ -1302,6 +1302,14 @@
           "sha256": "3201c56e3ece1d4365da9d03a8d222c6bba3b08fcf35ff013b4fc205c75bdbb2"
         },
         {
+          "id": "0018-refuse-audible-aax",
+          "path": "Build/Patches/ffmpeg/0018-refuse-audible-aax.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "a54c3995146ce2d2b2c100f0cd1653fb9fbe27ca42aca9434dde5ce25918bc29"
+        },
+        {
           "id": "0001-mediacodec-dolby-vision",
           "path": "Build/Android/Patches/0001-mediacodec-dolby-vision.patch",
           "platforms": [
