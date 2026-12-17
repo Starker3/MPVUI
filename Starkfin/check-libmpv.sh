@@ -17,7 +17,7 @@ xcf=${1:?usage: check-libmpv.sh <Libmpv.xcframework>}
 [ -d "$xcf" ] || { echo "no such xcframework: $xcf" >&2; exit 2; }
 
 # Symbol patterns: library prefixes as they appear in nm output.
-symbols='gnutls_|_nettle_|__gmp|_smbc_|smb2cli|_krb5_|_hc_EVP|_SSL_new|_OPENSSL_|_mbedtls_|_libssh|srtp|_ff_crypto_protocol$'
+symbols='gnutls_|_nettle_|__gmp|_smbc_|smb2cli|_krb5_|_hc_EVP|_SSL_new|_OPENSSL_|_mbedtls_|_libssh|srtp|_ff_crypto_protocol$|_ff_hls_senc_'
 # String patterns: the libraries' own messages and function names that survive stripping. ("Samba" alone is an ID3
 # genre, and FFmpeg's "recompile FFmpeg with openssl, gnutls ..." message is its own, so neither counts.)
 strings='gnutls_[a-z]|GnuTLS|libsmbclient|smbc_[a-z]|nettle_[a-z]|OPENSSL_|OpenSSL [0-9]|mbedtls_|mbed TLS'

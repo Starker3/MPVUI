@@ -1294,6 +1294,14 @@
           "sha256": "9f596ecbc0aa644b698bea1b6e1810702c7b59a6e18d634a3af299f5244a16ca"
         },
         {
+          "id": "0017-refuse-encrypted-hls",
+          "path": "Build/Patches/ffmpeg/0017-refuse-encrypted-hls.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "be0e7e7e43641588b50de6c8499538336189a98bd8a662d3acdeca66850ad9e1"
+        },
+        {
           "id": "0001-mediacodec-dolby-vision",
           "path": "Build/Android/Patches/0001-mediacodec-dolby-vision.patch",
           "platforms": [

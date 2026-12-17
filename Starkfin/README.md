@@ -11,6 +11,7 @@ The libmpv/FFmpeg binary has **no TLS library** and no AES-128 HLS decryption, t
   - without `--enable-gmp`, `--enable-gnutls`, `--enable-libsmbclient` and the `libsmbclient` protocol. With no TLS library FFmpeg leaves out its `https`, `tls`, `dtls`, `rtmps`, `rtmpe` and `rtmpts` protocols;
   - `--disable-protocol=srtp`, and without the `rtsp` and `rtp` demuxers (which pull in SRTP's decryption through `rtpdec`). So there's no SRTP code in the binary;
   - `--disable-protocol=crypto`: no `crypto` protocol, so encrypted (AES-128) HLS segments don't open. Jellyfin never encrypts its streams.
+- **FFmpeg patch** `Build/Patches/ffmpeg/0017-refuse-encrypted-hls.patch` (Apple only): the HLS demuxer refuses AES-128 and SAMPLE-AES playlists and loses its SAMPLE-AES decryption (`hls_sample_encryption.c`), which works without the `crypto` protocol and takes its key from the playlist.
 - **Toolchain pins**: the lock's Xcode, SDK and `glslc` identities are this build's (Xcode 27.1), not MPVUI's (27.2). This changes no build option.
 - **Slices**: Apple TV and iPhone/iPad, devices and simulators, arm64 only.
 
