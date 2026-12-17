@@ -1,0 +1,37 @@
+diff --git a/libavformat/Makefile b/libavformat/Makefile
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -137,9 +137,9 @@ OBJS-$(CONFIG_ARGO_ASF_MUXER)            += argo_asf.o
+ OBJS-$(CONFIG_ARGO_BRP_DEMUXER)          += argo_brp.o argo_asf.o
+ OBJS-$(CONFIG_ARGO_CVG_DEMUXER)          += argo_cvg.o
+ OBJS-$(CONFIG_ARGO_CVG_MUXER)            += argo_cvg.o
+-OBJS-$(CONFIG_ASF_DEMUXER)               += asfdec_f.o asf.o asfcrypt.o \
++OBJS-$(CONFIG_ASF_DEMUXER)               += asfdec_f.o asf.o \
+                                             asf_tags.o avlanguage.o
+-OBJS-$(CONFIG_ASF_O_DEMUXER)             += asfdec_o.o asf.o asfcrypt.o \
++OBJS-$(CONFIG_ASF_O_DEMUXER)             += asfdec_o.o asf.o \
+                                             asf_tags.o avlanguage.o
+ OBJS-$(CONFIG_ASF_MUXER)                 += asfenc.o asf.o asf_tags.o \
+                                             avlanguage.o
+diff --git a/libavformat/asfdec_f.c b/libavformat/asfdec_f.c
+--- a/libavformat/asfdec_f.c
++++ b/libavformat/asfdec_f.c
+@@ -38,7 +38,6 @@
+ #include "internal.h"
+ #include "riff.h"
+ #include "asf.h"
+-#include "asfcrypt.h"
+ 
+ typedef struct ASFPayload {
+     uint8_t type;
+@@ -1299,9 +1298,7 @@ static int asf_parse_packet(AVFormatContext *s, AVIOContext *pb, AVPacket *pkt)
+                 av_shrink_packet(&asf_st->pkt, asf->packet_frag_offset + read);
+             }
+         }
+-        if (s->key && s->keylen == 20)
+-            ff_asfcrypt_dec(s->key, asf_st->pkt.data + asf->packet_frag_offset,
+-                            read);
++        /* Starkfin: no ASF DRM descrambling in this build (NER-1314); protected packets are passed on as read. */
+         asf_st->frag_offset += read;
+         /* test if whole packet is read */
+         if (asf_st->frag_offset == asf_st->pkt.size) {

@@ -1318,6 +1318,14 @@
           "sha256": "8bd0dd4c8de943fef784f370bbe8bd729fe05f0abfd9bea03bef7b4fdd87fff1"
         },
         {
+          "id": "0020-no-asf-drm-descrambling",
+          "path": "Build/Patches/ffmpeg/0020-no-asf-drm-descrambling.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "94ac1cffb5e5e6531a188850c3ac024e4dde9d26c759abfb4ef972e22ecf1800"
+        },
+        {
           "id": "0001-mediacodec-dolby-vision",
           "path": "Build/Android/Patches/0001-mediacodec-dolby-vision.patch",
           "platforms": [
