@@ -1310,6 +1310,14 @@
           "sha256": "a54c3995146ce2d2b2c100f0cd1653fb9fbe27ca42aca9434dde5ce25918bc29"
         },
         {
+          "id": "0019-no-common-encryption-decryption",
+          "path": "Build/Patches/ffmpeg/0019-no-common-encryption-decryption.patch",
+          "platforms": [
+            "apple"
+          ],
+          "sha256": "8bd0dd4c8de943fef784f370bbe8bd729fe05f0abfd9bea03bef7b4fdd87fff1"
+        },
+        {
           "id": "0001-mediacodec-dolby-vision",
           "path": "Build/Android/Patches/0001-mediacodec-dolby-vision.patch",
           "platforms": [
